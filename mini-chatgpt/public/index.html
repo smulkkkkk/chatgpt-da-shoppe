@@ -1,0 +1,293 @@
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Mini ChatGPT 🌌</title>
+  <style>
+
+    #starfield {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: -1;
+      width: 100%;
+      height: 100%;
+    }
+
+  
+    body {
+      background-color: #121212;
+      color: #ffffff;
+      font-family: 'Segoe UI', sans-serif;
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 10px;
+    }
+
+    #chat {
+      background: rgba(30, 30, 30, 0.5);
+      backdrop-filter: blur(10px);
+      padding: 15px;
+      border-radius: 10px;
+      width: 80%;
+      max-width: 400px;
+      min-height: 200px;
+      max-height: 300px;
+      overflow-y: auto;
+      margin-bottom: 15px;
+    }
+
+    .message {
+      margin: 8px 0;
+      white-space: pre-wrap;
+    }
+
+    .user {
+      color: #90caf9;
+    }
+
+    .bot {
+      color: #a5d6a7;
+    }
+
+    .loading {
+      font-style: italic;
+      color: #ccc;
+    }
+
+    textarea {
+      width: 80%;
+      max-width: 400px;
+      padding: 10px;
+      font-size: 16px;
+      border-radius: 8px;
+      resize: none;
+      height: 70px;
+      background-color: #2a2a2a;
+      color: #ffffff;
+      border: none;
+      margin-bottom: 10px;
+    }
+
+    button {
+      width: 80%;
+      max-width: 400px;
+      padding: 10px;
+      margin-top: 5px;
+      background-color: #3f51b5;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      cursor: pointer;
+      transition: 0.2s ease;
+    }
+
+    button:hover {
+      background-color: #303f9f;
+    }
+
+    #limpar {
+      background-color: #b53f4a;
+    }
+
+    #limpar:hover {
+      background-color: #a8303d;
+    }
+
+    @media (max-width: 600px) {
+      h1 { font-size: 22px; }
+      textarea { height: 60px; }
+      button { font-size: 14px; }
+    }
+
+    .message-box {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      background-color: rgba(51, 51, 51, 0.8);
+      backdrop-filter: blur(10px);
+      color: #fff;
+      padding: 10px 20px;
+      border-radius: 5px;
+      display: none;
+      z-index: 1000;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="starfield"></canvas>
+
+  <h1>Mini ChatGPT 🌙</h1>
+
+  <div id="chat"></div>
+
+  <textarea id="input" placeholder="Digite sua pergunta..."></textarea>
+  <button onclick="enviar()">Enviar</button>
+  <button id="limpar" onclick="limparHistorico()">🧹 Limpar Histórico</button>
+
+  <div class="message-box" id="message-box">
+    Já está cadastrado? Faça login.
+  </div>
+
+  <script>
+    const chatEl = document.getElementById('chat');
+    const inputEl = document.getElementById('input');
+    const messageBox = document.getElementById('message-box');
+
+    function salvarHistorico() {
+      localStorage.setItem("chat", chatEl.innerHTML);
+    }
+
+    function carregarHistorico() {
+      const salvo = localStorage.getItem("chat");
+      if (salvo) chatEl.innerHTML = salvo;
+    }
+
+    function limparHistorico() {
+      localStorage.removeItem("chat");
+      chatEl.innerHTML = "";
+    }
+
+    function criarMensagem(texto, classe) {
+      const msg = document.createElement("div");
+      msg.className = `message ${classe}`;
+      msg.textContent = texto;
+      chatEl.appendChild(msg);
+      chatEl.scrollTop = chatEl.scrollHeight;
+      salvarHistorico();
+    }
+
+    function animarTexto(elemento, texto, delay = 25) {
+      elemento.textContent = "";
+      let i = 0;
+      const animacao = setInterval(() => {
+        elemento.textContent += texto[i];
+        i++;
+        if (i >= texto.length) clearInterval(animacao);
+        chatEl.scrollTop = chatEl.scrollHeight;
+      }, delay);
+    }
+
+    async function enviar() {
+      const mensagem = inputEl.value.trim();
+      if (!mensagem) return;
+
+      criarMensagem("Você: " + mensagem, "user");
+
+      const botMsg = document.createElement("div");
+      botMsg.className = "message bot loading";
+      botMsg.innerHTML = "Digitando <span class='dots'>.</span>";
+      chatEl.appendChild(botMsg);
+      chatEl.scrollTop = chatEl.scrollHeight;
+
+      inputEl.value = "";
+
+      let dots = botMsg.querySelector('.dots');
+      let interval = setInterval(() => {
+        dots.textContent = dots.textContent.length >= 3 ? "." : dots.textContent + ".";
+      }, 500);
+
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: mensagem })
+        });
+
+        const data = await res.json();
+        clearInterval(interval);
+        botMsg.classList.remove("loading");
+        botMsg.textContent = "";
+        animarTexto(botMsg, "Bot: " + data.response);
+        salvarHistorico();
+      } catch (err) {
+        clearInterval(interval);
+        botMsg.classList.remove("loading");
+        botMsg.textContent = "Erro ao conectar com a IA.";
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", carregarHistorico);
+
+    
+    document.querySelector('.login-signup i').addEventListener('click', () => {
+      messageBox.style.display = 'block';
+      setTimeout(() => {
+        messageBox.style.display = 'none';
+      }, 3000);
+    });
+  </script>
+
+  <script>
+    const canvas = document.getElementById('starfield');
+    const ctx = canvas.getContext('2d');
+
+    let width = canvas.width = window.innerWidth;
+    let height = canvas.height = window.innerHeight;
+
+    window.addEventListener('resize', () => {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+    });
+
+    const stars = [];
+    const starCount = 150;
+    let mouseX = width / 2;
+    let mouseY = height / 2;
+
+    for (let i = 0; i < starCount; i++) {
+      stars.push({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        radius: Math.random() * 1.5 + 0.5,
+        speed: Math.random() * 0.5 + 0.2
+      });
+    }
+
+    document.addEventListener('mousemove', e => {
+      mouseX = e.clientX;
+      mouseY = e.clientY;
+    });
+
+    function animateStars() {
+      const gradient = ctx.createRadialGradient(width / 2, height / 2, 100, width / 2, height / 2, width);
+      gradient.addColorStop(0, '#2b1055');
+      gradient.addColorStop(1, '#000');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, width, height);
+
+      stars.forEach(star => {
+        const dx = (mouseX - width / 2) * 0.0002;
+        const dy = (mouseY - height / 2) * 0.0002;
+
+        star.x += dx * star.speed * 100;
+        star.y += dy * star.speed * 100;
+
+        if (star.x < 0 || star.x > width || star.y < 0 || star.y > height) {
+          star.x = Math.random() * width;
+          star.y = Math.random() * height;
+        }
+
+        ctx.beginPath();
+        ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+      });
+
+      requestAnimationFrame(animateStars);
+    }
+
+    animateStars();
+  </script>
+</body>
+</html>
